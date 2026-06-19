@@ -1,0 +1,3 @@
+﻿model,physical_baseline,residual_learning,multiscale,freq_loss,physics_loss,RMSE,frequency_error,SNR_gain
+parameter model,1,0,0,0,0,,0.000425634210224235,-12.08301754160699
+parameter+residual CNN,1,1,1,1,1,,,

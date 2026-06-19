@@ -1,0 +1,5 @@
+﻿method,frequency_hz,note
+FFT peak,1.9999500012517875,raw Hann FFT peak
+Welch PSD peak,2.0004272460955694,coarse location only
+Autocorrelation,2.083333333335228,lag-domain estimate
+GLRT/matched LS + continuous optimization,2.000001611885345,final estimate
