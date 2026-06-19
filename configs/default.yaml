@@ -29,6 +29,13 @@ resolution:
   snrs_db: [-15, -5, 5]
   methods: ["fft", "welch", "esprit", "esprit_lsq"]
   segment_seconds: 60
+envelope:
+  method: "welch"
+  bandpass:
+  max_peaks: 5
+  nperseg: 8192
+  overlap: 0.5
+  nfft: 65536
 sensor:
   mc_repeats: 200
   snrs_db: [-15, -10, -5, 0, 5]

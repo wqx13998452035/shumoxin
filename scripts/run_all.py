@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.data_loader import excel_inventory, load_signal_sheet, read_problem_pdf, signal_audit
+from src.envelope_analysis import run_envelope_analysis
 from src.frequency_resolution import run_resolution_experiment
 from src.kalman_smoother import harmonic_kalman_rts
 from src.multi_source import bic_select, candidate_peaks, esprit_frequencies
@@ -34,6 +35,74 @@ def save_table(df: pd.DataFrame, path_base: Path) -> None:
 def expression_from_components(components: list[dict]) -> str:
     terms = [f"{c['A']:.8g} cos(2*pi*{c['f']:.10g}*t {c['phi']:+.8g})" for c in components]
     return " + ".join(terms) if terms else "0"
+
+
+def envelope_config(cfg: dict) -> dict:
+    env = cfg.get("envelope", {})
+    bandpass = env.get("bandpass")
+    if bandpass is not None:
+        bandpass = (float(bandpass[0]), float(bandpass[1]))
+    return {
+        "bandpass": bandpass,
+        "method": env.get("method", "welch"),
+        "max_peaks": int(env.get("max_peaks", 5)),
+        "nperseg": env.get("nperseg", cfg["signal"]["welch_nperseg"]),
+        "overlap": float(env.get("overlap", cfg["signal"]["welch_overlap"])),
+        "nfft": env.get("nfft", cfg["signal"]["welch_nfft"]),
+    }
+
+
+def plot_envelope_results(result: dict, out: Path, title_prefix: str = "Hilbert envelope") -> None:
+    setup_style()
+    t = result["t"]
+    env = result["envelope"]
+    fs = result["fs"]
+    peaks = result["peaks"]
+    n = min(len(t), int(10 * fs))
+    plt.figure(figsize=(9, 3.4))
+    plt.plot(t[:n], env[:n], lw=0.8)
+    plt.xlabel("Time (s)")
+    plt.ylabel("Envelope amplitude")
+    plt.title(f"{title_prefix}: time-domain envelope")
+    savefig(out / "envelope_time")
+
+    freqs = result["freqs"]
+    power = result["power"]
+    plt.figure(figsize=(8, 3.6))
+    plt.semilogy(freqs, power + 1e-30, lw=0.9)
+    plt.xlim(0, fs / 2)
+    plt.xlabel("Frequency (Hz)")
+    plt.ylabel("Envelope PSD")
+    plt.title(f"{title_prefix}: envelope spectrum")
+    for _, row in peaks.head(5).iterrows():
+        f = float(row["frequency_hz"])
+        p = float(row["peak_power"])
+        plt.axvline(f, color="crimson", alpha=0.35, lw=0.8)
+        plt.annotate(f"{f:.4g} Hz", xy=(f, p), xytext=(4, 8), textcoords="offset points", fontsize=8)
+    savefig(out / "envelope_spectrum")
+
+
+def compare_frequencies(envelope_peaks: pd.DataFrame, reference_freqs: list[float], label: str) -> pd.DataFrame:
+    rows = []
+    for _, peak in envelope_peaks.iterrows():
+        f = float(peak["frequency_hz"])
+        if reference_freqs:
+            nearest = min(reference_freqs, key=lambda r: abs(r - f))
+            error = abs(f - nearest)
+        else:
+            nearest = np.nan
+            error = np.nan
+        rows.append(
+            {
+                "source": label,
+                "envelope_frequency_hz": f,
+                "nearest_model_frequency_hz": float(nearest) if not pd.isna(nearest) else np.nan,
+                "absolute_difference_hz": float(error) if not pd.isna(error) else np.nan,
+                "peak_power": float(peak["peak_power"]),
+                "relative_energy": float(peak["relative_energy"]),
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def main() -> None:
@@ -90,6 +159,16 @@ def main() -> None:
     single_params = pd.DataFrame([{**single_comp, **quality, **ci, "F_statistic": glrt["f_stat"], "p_value": glrt["p_value"], "expression": expression_from_components([single_comp])}])
     save_table(single_params, dirs["tables"] / "single_parameter_estimates")
 
+    env_cfg = envelope_config(cfg)
+    single_env = run_envelope_analysis(t, x, fs, **env_cfg)
+    plot_envelope_results(single_env, dirs["figures"], "Single-source Hilbert envelope")
+    single_env_peaks = single_env["peaks"].copy()
+    single_env_peaks["dataset"] = "single"
+    save_table(single_env_peaks, dirs["tables"] / "single_envelope_peaks")
+    single_env_compare = compare_frequencies(single_env["peaks"], [glrt["f_hat"]], "single")
+    single_params["envelope_frequency"] = single_env["dominant_frequency_hz"]
+    save_table(single_params, dirs["tables"] / "single_parameter_estimates")
+
     # Problem 3: multi-source model selection and joint fitting.
     multi = datasets["multi"]
     tm, xm, fsm = multi["t"], multi["x"], multi["fs"]
@@ -116,6 +195,14 @@ def main() -> None:
     multi_params = pd.DataFrame(comps)
     multi_params["expression"] = expression_from_components(comps)
     save_table(multi_params, dirs["tables"] / "multi_parameter_estimates")
+
+    multi_env = run_envelope_analysis(tm, xm, fsm, **env_cfg)
+    multi_env_peaks = multi_env["peaks"].copy()
+    multi_env_peaks["dataset"] = "multi"
+    save_table(multi_env_peaks, dirs["tables"] / "multi_envelope_peaks")
+    multi_env_compare = compare_frequencies(multi_env["peaks"], final_freqs, "multi")
+    envelope_compare = pd.concat([single_env_compare, multi_env_compare], ignore_index=True)
+    save_table(envelope_compare, dirs["tables"] / "envelope_model_frequency_comparison")
 
     # Frequency resolution experiment.
     resolution = run_resolution_experiment(fs, fit["residual"], cfg)
@@ -169,8 +256,21 @@ def main() -> None:
     save_table(pd.DataFrame([{"experiment": "default quick run", "status": "completed", "seed": cfg["seed"]}]), dirs["tables"] / "robustness_experiment")
 
     summary = {
-        "single": {"frequency_hz": glrt["f_hat"], **single_comp, **quality, "p_value": glrt["p_value"], "expression": expression_from_components([single_comp])},
+        "single": {"frequency_hz": glrt["f_hat"], "envelope_frequency": single_env["dominant_frequency_hz"], **single_comp, **quality, "p_value": glrt["p_value"], "expression": expression_from_components([single_comp])},
         "multi": {"K": int(best["K"]), "expression": expression_from_components(comps), "components": comps},
+        "envelope_analysis": {
+            "method": env_cfg["method"],
+            "bandpass": list(env_cfg["bandpass"]) if env_cfg["bandpass"] is not None else None,
+            "single": {
+                "dominant_frequency_hz": single_env["dominant_frequency_hz"],
+                "peaks": single_env["peaks"].to_dict(orient="records"),
+            },
+            "multi": {
+                "dominant_frequency_hz": multi_env["dominant_frequency_hz"],
+                "peaks": multi_env["peaks"].to_dict(orient="records"),
+            },
+            "comparison": envelope_compare.to_dict(orient="records"),
+        },
         "sensor_best": layouts.iloc[0].to_dict(),
         "data_audit": audits,
     }
@@ -217,6 +317,8 @@ signal columns.
 
 Final frequency: `{sp['frequency_hz']:.10g}` Hz.
 
+Hilbert envelope dominant frequency: `{sp['envelope_frequency']:.10g}` Hz.
+
 Amplitude: `{sp['A']:.10g}`.
 
 Initial phase: `{sp['phi']:.10g}` rad.
@@ -256,6 +358,72 @@ Best simulated layout:
 This is a simulation based on assumed geometry, propagation decay and spatially
 correlated noise; it is not a claim about real equipment coordinates.
 """, encoding="utf-8")
+    env = summary["envelope_analysis"]
+    single_env = env["single"]
+    multi_env = env["multi"]
+    single_diff = abs(sp["frequency_hz"] - single_env["dominant_frequency_hz"])
+    multi_freqs = [float(c["f"]) for c in mp["components"]]
+    multi_diff = min((abs(multi_env["dominant_frequency_hz"] - f) for f in multi_freqs), default=float("nan"))
+    single_consistency = "consistent" if single_diff <= max(0.02, 0.02 * abs(sp["frequency_hz"])) else "not fully consistent"
+    multi_consistency = "consistent" if np.isfinite(multi_diff) and multi_diff <= max(0.02, 0.02 * max(multi_freqs, default=1.0)) else "not fully consistent"
+    (report / "envelope_analysis.md").write_text(f"""# Hilbert Envelope Spectrum Analysis
+
+## Engineering Motivation
+
+Mechanical faults such as bearing defects, gear tooth damage and rubbing often
+produce repeated impacts. The impact train may excite a higher structural
+resonance, so the raw vibration spectrum can be dominated by carrier or
+resonance frequencies rather than the actual fault repetition frequency.
+Hilbert envelope analysis demodulates the vibration signal and makes this
+low-frequency repetition pattern easier to inspect.
+
+## Principle
+
+The signal is first demeaned and detrended. If a bandpass range is configured,
+a zero-phase Butterworth bandpass filter is applied before demodulation. The
+analytic signal is then computed by `scipy.signal.hilbert`, and its magnitude is
+used as the envelope:
+
+`envelope(t)=abs(hilbert(x(t)))`.
+
+The envelope spectrum is estimated with `{env['method']}` and dominant envelope
+peaks are ranked by peak power and relative energy.
+
+## Single-Source Result
+
+GLRT final frequency: `{sp['frequency_hz']:.10g}` Hz.
+
+Dominant envelope frequency: `{single_env['dominant_frequency_hz']:.10g}` Hz.
+
+Absolute difference: `{single_diff:.6g}` Hz.
+
+The single-source envelope result is **{single_consistency}** with the
+FFT/Welch/GLRT line. If consistent, the fault frequency is supported by both the
+raw-spectrum model and the demodulated impact-envelope model. If not fully
+consistent, the signal may contain impact modulation, sidebands or nonstationary
+components that are not well represented by a single stable sinusoid.
+
+## Multi-Source Result
+
+BIC-selected source count: `{mp['K']}`.
+
+Dominant envelope frequency: `{multi_env['dominant_frequency_hz']:.10g}` Hz.
+
+Nearest ESPRIT/BIC/NLS component difference: `{multi_diff:.6g}` Hz.
+
+The multi-source envelope result is **{multi_consistency}** with the
+ESPRIT/BIC/NLS components. Agreement indicates that the same fault repetition
+frequencies are visible after demodulation. Disagreement suggests possible
+impulse modulation, close sidebands, weak transient faults or a nonstationary
+fault component that the sinusoidal model only partly captures.
+
+Detailed peak tables are saved to
+`outputs/tables/single_envelope_peaks.csv`,
+`outputs/tables/multi_envelope_peaks.csv`, and
+`outputs/tables/envelope_model_frequency_comparison.csv`.
+Figures are saved as `outputs/figures/envelope_time.png` and
+`outputs/figures/envelope_spectrum.png`.
+""", encoding="utf-8")
     (report / "assumptions.md").write_text("""# Assumptions
 
 1. The Excel time column is in seconds and the signal column is vibration
@@ -270,6 +438,8 @@ correlated noise; it is not a claim about real equipment coordinates.
    simulation only.
 6. Neural residual learning is an extension, not a replacement for GLRT, BIC,
    ESPRIT and joint least squares.
+7. Hilbert envelope analysis is used as a demodulation-based diagnostic
+   cross-check, especially for impact or amplitude-modulated faults.
 """, encoding="utf-8")
     (report / "paper_outline.md").write_text("""# Paper Outline
 

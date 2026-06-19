@@ -13,6 +13,8 @@ signal columns.
 
 Final frequency: `2.000001612` Hz.
 
+Hilbert envelope dominant frequency: `1.173400879` Hz.
+
 Amplitude: `0.03519031727`.
 
 Initial phase: `0.002762798295` rad.

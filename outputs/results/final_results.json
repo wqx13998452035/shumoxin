@@ -1,6 +1,7 @@
 {
   "single": {
     "frequency_hz": 2.000001611885345,
+    "envelope_frequency": 1.1734008789073171,
     "f": 2.000001611885345,
     "a": 0.03519018296041595,
     "b": -9.722362483818198e-05,
@@ -49,6 +50,162 @@
         "A": 0.040051178684325936,
         "phi": -1.4759928641762907,
         "energy_contribution": 0.5949887193411438
+      }
+    ]
+  },
+  "envelope_analysis": {
+    "method": "welch",
+    "bandpass": null,
+    "single": {
+      "dominant_frequency_hz": 1.1734008789073171,
+      "peaks": [
+        {
+          "rank": 1,
+          "frequency_hz": 1.1734008789073171,
+          "peak_power": 0.00040536157668709095,
+          "relative_energy": 0.0001353594981349058
+        },
+        {
+          "rank": 2,
+          "frequency_hz": 8.209228515632466,
+          "peak_power": 0.00036484013427842395,
+          "relative_energy": 0.00012182846208317453
+        },
+        {
+          "rank": 3,
+          "frequency_hz": 3.0746459960965464,
+          "peak_power": 0.0003747637983239589,
+          "relative_energy": 0.00012514220039019694
+        },
+        {
+          "rank": 4,
+          "frequency_hz": 10.354614257821918,
+          "peak_power": 0.00034055546908586036,
+          "relative_energy": 0.00011371925716122638
+        },
+        {
+          "rank": 5,
+          "frequency_hz": 0.8804321289070507,
+          "peak_power": 0.00036734467802403,
+          "relative_energy": 0.00012266478650058187
+        }
+      ]
+    },
+    "multi": {
+      "dominant_frequency_hz": 5.999755859380457,
+      "peaks": [
+        {
+          "rank": 1,
+          "frequency_hz": 5.999755859380457,
+          "peak_power": 0.0010164808836164352,
+          "relative_energy": 0.00032044329056859795
+        },
+        {
+          "rank": 2,
+          "frequency_hz": 10.000610351571595,
+          "peak_power": 0.0006151432911784985,
+          "relative_energy": 0.0001939225258178265
+        },
+        {
+          "rank": 3,
+          "frequency_hz": 2.46276855468974,
+          "peak_power": 0.0004991301325436308,
+          "relative_energy": 0.00015734964097423724
+        },
+        {
+          "rank": 4,
+          "frequency_hz": 3.9993286132848875,
+          "peak_power": 0.00046546758783505603,
+          "relative_energy": 0.0001467376001880392
+        },
+        {
+          "rank": 5,
+          "frequency_hz": 2.903747558596391,
+          "peak_power": 0.0004289169807147657,
+          "relative_energy": 0.00013521510428409704
+        }
+      ]
+    },
+    "comparison": [
+      {
+        "source": "single",
+        "envelope_frequency_hz": 1.1734008789073171,
+        "nearest_model_frequency_hz": 2.000001611885345,
+        "absolute_difference_hz": 0.826600732978028,
+        "peak_power": 0.00040536157668709095,
+        "relative_energy": 0.0001353594981349058
+      },
+      {
+        "source": "single",
+        "envelope_frequency_hz": 8.209228515632466,
+        "nearest_model_frequency_hz": 2.000001611885345,
+        "absolute_difference_hz": 6.209226903747121,
+        "peak_power": 0.00036484013427842395,
+        "relative_energy": 0.00012182846208317453
+      },
+      {
+        "source": "single",
+        "envelope_frequency_hz": 3.0746459960965464,
+        "nearest_model_frequency_hz": 2.000001611885345,
+        "absolute_difference_hz": 1.0746443842112012,
+        "peak_power": 0.0003747637983239589,
+        "relative_energy": 0.00012514220039019694
+      },
+      {
+        "source": "single",
+        "envelope_frequency_hz": 10.354614257821918,
+        "nearest_model_frequency_hz": 2.000001611885345,
+        "absolute_difference_hz": 8.354612645936573,
+        "peak_power": 0.00034055546908586036,
+        "relative_energy": 0.00011371925716122638
+      },
+      {
+        "source": "single",
+        "envelope_frequency_hz": 0.8804321289070507,
+        "nearest_model_frequency_hz": 2.000001611885345,
+        "absolute_difference_hz": 1.1195694829782945,
+        "peak_power": 0.00036734467802403,
+        "relative_energy": 0.00012266478650058187
+      },
+      {
+        "source": "multi",
+        "envelope_frequency_hz": 5.999755859380457,
+        "nearest_model_frequency_hz": 4.0000278307235675,
+        "absolute_difference_hz": 1.9997280286568895,
+        "peak_power": 0.0010164808836164352,
+        "relative_energy": 0.00032044329056859795
+      },
+      {
+        "source": "multi",
+        "envelope_frequency_hz": 10.000610351571595,
+        "nearest_model_frequency_hz": 7.999840964133686,
+        "absolute_difference_hz": 2.0007693874379093,
+        "peak_power": 0.0006151432911784985,
+        "relative_energy": 0.0001939225258178265
+      },
+      {
+        "source": "multi",
+        "envelope_frequency_hz": 2.46276855468974,
+        "nearest_model_frequency_hz": 4.0000278307235675,
+        "absolute_difference_hz": 1.5372592760338275,
+        "peak_power": 0.0004991301325436308,
+        "relative_energy": 0.00015734964097423724
+      },
+      {
+        "source": "multi",
+        "envelope_frequency_hz": 3.9993286132848875,
+        "nearest_model_frequency_hz": 4.0000278307235675,
+        "absolute_difference_hz": 0.0006992174386799554,
+        "peak_power": 0.00046546758783505603,
+        "relative_energy": 0.0001467376001880392
+      },
+      {
+        "source": "multi",
+        "envelope_frequency_hz": 2.903747558596391,
+        "nearest_model_frequency_hz": 4.0000278307235675,
+        "absolute_difference_hz": 1.0962802721271765,
+        "peak_power": 0.0004289169807147657,
+        "relative_energy": 0.00013521510428409704
       }
     ]
   },

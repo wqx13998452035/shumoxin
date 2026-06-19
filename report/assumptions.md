@@ -12,3 +12,5 @@
    simulation only.
 6. Neural residual learning is an extension, not a replacement for GLRT, BIC,
    ESPRIT and joint least squares.
+7. Hilbert envelope analysis is used as a demodulation-based diagnostic
+   cross-check, especially for impact or amplitude-modulated faults.
