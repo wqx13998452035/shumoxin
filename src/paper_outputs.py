@@ -16,7 +16,7 @@ from .visualization import savefig, setup_style
 
 
 def _norm01(values: pd.Series) -> pd.Series:
-    """把一列数值压缩到 0 到 1，便于组合成综合评分。"""
+    """把一列数变到 0 到 1，后面算总分方便一点。"""
     lo = float(values.min())
     hi = float(values.max())
     if abs(hi - lo) < 1e-30:
@@ -31,7 +31,7 @@ def plot_single_source_reconstruction_comparison(
     envelope_result: dict,
     out: Path,
 ) -> None:
-    """绘制单源原始信号、恢复信号、带通/预处理信号和 Hilbert 包络对比图。"""
+    """画单源信号、恢复结果、滤波结果和包络的对比图。"""
     setup_style()
     fs = float(envelope_result["fs"])
     n = min(len(t), int(10 * fs))
@@ -62,7 +62,7 @@ def plot_multi_source_welch_and_stft(
     cfg: dict,
     out: Path,
 ) -> None:
-    """绘制多源 Welch 频谱验证图和 STFT 时频图。"""
+    """画多源的 Welch 频谱和 STFT 图，用来对照一下结果。"""
     setup_style()
     fw, pw = welch_psd(
         x,
@@ -96,7 +96,7 @@ def plot_multi_source_welch_and_stft(
 
 
 def ranked_multi_components(comps: list[dict]) -> pd.DataFrame:
-    """按能量贡献给多源分量排序，生成论文可直接使用的表。"""
+    """按能量贡献给多源分量排个名，后面写论文能直接用。"""
     rows = []
     for comp in sorted(comps, key=lambda c: c["energy_contribution"], reverse=True):
         rows.append(
@@ -112,7 +112,7 @@ def ranked_multi_components(comps: list[dict]) -> pd.DataFrame:
 
 
 def build_sensor_layout_scores(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """计算单个传感器和三传感器组合的论文展示评分。"""
+    """算单个传感器和三传感器组合的展示用分数。"""
     sensors, faults = default_geometry()
     gains = gain_matrix(sensors, faults)
     cov = noise_covariance(sensors)
@@ -178,7 +178,7 @@ def build_sensor_layout_scores(cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, p
 
 
 def plot_sensor_layout_score_bar(combo_df: pd.DataFrame, out: Path) -> None:
-    """绘制排名靠前的三传感器组合综合评分柱状图。"""
+    """把排在前面的三传感器组合画成柱状图。"""
     setup_style()
     top = combo_df.head(8).copy()
     labels = [s.replace(",", "\n") for s in top["sensor_or_layout"]]
@@ -198,7 +198,7 @@ def build_results_summary(
     combo_df: pd.DataFrame,
     sensor_optimization: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """生成统一的论文展示结果 JSON。"""
+    """把论文里要展示的主要结果整理成一个 JSON。"""
     sp = summary["single"]
     envelope_single = summary["envelope_analysis"]["single"]
     best_layout = combo_df.iloc[0].to_dict()
@@ -231,7 +231,7 @@ def build_results_summary(
 
 
 def write_paper_ready_results(results: dict, paths: dict[str, str], out: Path) -> None:
-    """写出可直接放入论文初稿的结果说明。"""
+    """写一份论文初稿里可以直接参考的结果说明。"""
     ss = results["single_source"]
     ms = results["multi_source"]
     rl = results.get("resolution_limit", {})
@@ -311,7 +311,7 @@ def save_paper_summary(
     dirs: dict[str, Path],
     sensor_optimization: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """保存 results_summary.json 与 paper_ready_results.md。"""
+    """把结果摘要 JSON 和论文用说明文件存下来。"""
     results = build_results_summary(summary, single_params, multi_ranked, resolution_summary, combo_df, sensor_optimization)
     results_path = dirs["results"] / "results_summary.json"
     save_json(results, results_path)

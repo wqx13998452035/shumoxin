@@ -13,7 +13,7 @@ from .visualization import savefig, setup_style
 
 
 def _detect_two_peaks(x: np.ndarray, fs: float, f_low: float = 8.0, f_high: float = 13.0) -> list[float]:
-    """使用当前 Welch 频谱峰值思路检测 8-13 Hz 范围内的两个主峰。"""
+    """用 Welch 频谱在 8 到 13 Hz 里找两个主要峰。"""
     freqs, power = welch_psd(x, fs, nperseg=min(8192, len(x)), overlap=0.5, nfft=max(65536, len(x)))
     mask = (freqs >= f_low) & (freqs <= f_high)
     f = freqs[mask]
@@ -39,7 +39,7 @@ def run_resolution_limit_experiment(
     snr_db: float = -5.0,
     seed: int = 2026,
 ) -> dict[str, Any]:
-    """运行近邻频率分辨率实验，并保存表格和曲线。"""
+    """跑一下近邻频率实验，然后把表格和图存起来。"""
     deltas = deltas or [1.0, 0.8, 0.5, 0.3, 0.2, 0.1, 0.05]
     out_root = Path(out_root)
     tables = out_root / "tables"

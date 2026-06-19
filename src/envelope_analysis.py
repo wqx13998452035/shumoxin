@@ -8,14 +8,14 @@ from scipy import signal
 
 
 def _preprocess_for_envelope(x: np.ndarray) -> np.ndarray:
-    """在 Hilbert 包络提取前去除均值和线性趋势。"""
+    """做包络前先把均值和直线趋势去掉。"""
     y = np.asarray(x, dtype=float)
     y = y - np.mean(y)
     return signal.detrend(y, type="linear")
 
 
 def _bandpass_filter(x: np.ndarray, fs: float, bandpass: tuple[float, float]) -> np.ndarray:
-    """使用零相位 Butterworth 带通滤波，并检查奈奎斯特频率约束。"""
+    """这里做个带通滤波，顺便检查频率别超过范围。"""
     low, high = map(float, bandpass)
     nyquist = fs / 2.0
     if low <= 0:
@@ -29,17 +29,15 @@ def _bandpass_filter(x: np.ndarray, fs: float, bandpass: tuple[float, float]) ->
 
 
 def compute_envelope(x: np.ndarray, fs: float, bandpass: tuple[float, float] | None = None) -> dict[str, np.ndarray]:
-    """计算振动信号的 Hilbert 包络。
+    """算振动信号的 Hilbert 包络。
 
-    参数
-    ----------
+    参数大概是这样：
     x:
-        输入振动信号。
+        原始振动数据。
     fs:
-        采样频率，单位 Hz。
+        采样频率，单位是 Hz。
     bandpass:
-        可选的 ``(low, high)`` Butterworth 带通频段，单位 Hz。当轴承或齿轮
-        冲击调制较高共振频带时，带通滤波有助于包络解调。
+        可以不填。要是填了 ``(low, high)``，就先滤一下再做包络。
     """
     if fs <= 0:
         raise ValueError("采样频率 fs 必须为正数。")
@@ -64,7 +62,7 @@ def envelope_spectrum(
     overlap: float = 0.5,
     nfft: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """使用 FFT 或 Welch PSD 估计包络信号频谱。"""
+    """用 FFT 或 Welch 看一下包络信号的频谱。"""
     y = np.asarray(x, dtype=float) - np.mean(x)
     if method == "fft":
         win = signal.windows.hann(len(y), sym=False)
@@ -92,10 +90,9 @@ def envelope_spectrum(
 
 
 def detect_envelope_peaks(freqs: np.ndarray, power: np.ndarray, max_peaks: int = 5) -> pd.DataFrame:
-    """检测包络谱中的主要峰值。
+    """把包络谱里比较明显的峰找出来。
 
-    返回包含频率、峰值强度和相对能量占比的表格。直流分量会被忽略，因为
-    包络解调后常出现较大的非诊断性低频偏置。
+    返回频率、峰值强度和能量占比。0 Hz 附近先不看，因为那里通常没啥诊断意义。
     """
     freqs = np.asarray(freqs, dtype=float)
     power = np.asarray(power, dtype=float)
@@ -138,7 +135,7 @@ def run_envelope_analysis(
     overlap: float = 0.5,
     nfft: int | None = None,
 ) -> dict[str, Any]:
-    """对一条振动记录运行完整 Hilbert 包络谱分析。"""
+    """对一条振动数据完整跑一遍包络谱分析。"""
     env = compute_envelope(x, fs, bandpass=bandpass)
     freqs, power = envelope_spectrum(
         env["envelope"],

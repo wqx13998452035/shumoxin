@@ -9,7 +9,7 @@ from .visualization import savefig, setup_style
 
 
 def _plot_metric(df: pd.DataFrame, y: str, ylabel: str, title: str, path: Path) -> None:
-    """绘制一个 SNR 分段指标曲线。"""
+    """画一张 SNR 变化时指标怎么变的图。"""
     setup_style()
     plt.figure(figsize=(8.5, 4.2))
     for strategy, group in df.groupby("strategy"):
@@ -23,7 +23,7 @@ def _plot_metric(df: pd.DataFrame, y: str, ylabel: str, title: str, path: Path) 
 
 
 def plot_sensor_snr_curves(df: pd.DataFrame, out_root: str | Path = "outputs") -> list[str]:
-    """保存传感器 SNR 鲁棒性验证曲线。"""
+    """把传感器 SNR 实验的几张曲线存下来。"""
     out = Path(out_root) / "figures"
     out.mkdir(parents=True, exist_ok=True)
     specs = [

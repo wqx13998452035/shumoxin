@@ -14,7 +14,7 @@ from .sensor_optimization import default_geometry, gain_matrix, noise_covariance
 
 @dataclass(frozen=True)
 class ObjectiveWeights:
-    """问题(4)多目标优化权重。"""
+    """问题 4 里各个评分项的权重。"""
 
     alpha: float = 0.30
     beta: float = 0.20
@@ -29,7 +29,7 @@ DEFAULT_SNR_LEVELS = [-20, -15, -12, -10, -8, -5, 0]
 
 
 def _norm01(values: pd.Series) -> pd.Series:
-    """把指标缩放到 0 到 1，避免量纲影响综合评分。"""
+    """先把数值压到 0 到 1，不然不同单位不好放一起算。"""
     lo = float(values.min())
     hi = float(values.max())
     if abs(hi - lo) < 1e-30:
@@ -38,21 +38,19 @@ def _norm01(values: pd.Series) -> pd.Series:
 
 
 def sensor_indices(layout: tuple[str, ...], sensors: pd.DataFrame) -> tuple[int, ...]:
-    """把传感器名称组合转换为行索引组合。"""
+    """把传感器名字换成表里的行号。"""
     return tuple(int(sensors.index[sensors["name"] == name][0]) for name in layout)
 
 
 def layout_name(indices: tuple[int, ...], sensors: pd.DataFrame) -> str:
-    """把行索引组合转换为逗号分隔的布局名称。"""
+    """把行号组合再拼回传感器名字。"""
     return ",".join(sensors.iloc[list(indices)]["name"])
 
 
 def build_sensor_sensitivity_table(seed: int = 2026, decay: float = 0.72) -> pd.DataFrame:
-    """构造测点对不同故障频率的敏感度表。
+    """整理每个测点对不同故障频率大概有多敏感。
 
-    敏感度采用 A_i(f)=A_0(f)*exp(-k*d_i)+epsilon_i。没有真实几何距离时，
-    使用已有测点坐标，并根据 input_bearing、gearbox_side、output_bearing
-    等名称加入工程先验修正。
+    这里没有真实标定，所以用距离衰减加一点随机扰动，再根据测点名字补一点经验修正。
     """
     sensors, faults = default_geometry()
     rng = np.random.default_rng(seed)
@@ -101,7 +99,7 @@ def build_sensor_sensitivity_table(seed: int = 2026, decay: float = 0.72) -> pd.
 
 
 def _layout_metric(indices: tuple[int, ...], sensors: pd.DataFrame, faults: pd.DataFrame, sensitivity: pd.DataFrame, snr_db: float = -10.0) -> dict[str, Any]:
-    """计算一个传感器组合的基础检测、信息量、冗余和成本指标。"""
+    """给一个传感器组合算检测、信息量、重复度和成本这些分。"""
     gains = gain_matrix(sensors, faults)
     cov = noise_covariance(sensors)
     amps = faults["amplitude"].to_numpy(float)
@@ -143,7 +141,7 @@ def _layout_metric(indices: tuple[int, ...], sensors: pd.DataFrame, faults: pd.D
 
 
 def enumerate_sensor_combinations(weights: ObjectiveWeights | None = None, seed: int = 2026) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """枚举所有单、双、三传感器组合并计算多目标综合评分。"""
+    """把单个、两个、三个传感器的组合都试一遍，然后算总分。"""
     weights = weights or ObjectiveWeights()
     sensors, faults = default_geometry()
     sensitivity = build_sensor_sensitivity_table(seed=seed)
@@ -193,7 +191,7 @@ def enumerate_sensor_combinations(weights: ObjectiveWeights | None = None, seed:
 
 
 def save_sensor_layout_outputs(out_root: str | Path = "outputs", seed: int = 2026) -> dict[str, Any]:
-    """保存组合评分表、Top10 表和敏感度表。"""
+    """把组合评分、前十名和敏感度表都存下来。"""
     out_root = Path(out_root)
     tables = out_root / "tables"
     tables.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@ from .visualization_sensor import plot_sensor_snr_curves
 
 
 def run_sensor_layout_optimization(out_root: str | Path = "outputs", seed: int = 2026) -> dict[str, Any]:
-    """运行问题(4)增强版传感器布局优化流程。"""
+    """把问题 4 的传感器打分、仿真和画图一次跑完。"""
     layout_outputs = save_sensor_layout_outputs(out_root=out_root, seed=seed)
     simulation_outputs = run_sensor_snr_experiment(out_root=out_root, seed=seed)
     curve_files = plot_sensor_snr_curves(simulation_outputs["results"], out_root=out_root)

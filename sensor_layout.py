@@ -4,7 +4,7 @@ from src.sensor_layout import save_sensor_layout_outputs
 
 
 def main() -> None:
-    """单独运行传感器敏感度表和组合评分搜索。"""
+    """单独算一下传感器敏感度和组合打分。"""
     result = save_sensor_layout_outputs()
     meta = result["meta"]
     print(f"综合评分最高组合: {meta['best_layout']}")

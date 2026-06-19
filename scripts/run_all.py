@@ -144,7 +144,7 @@ def main() -> None:
     audit_df = pd.DataFrame(audits)
     save_table(audit_df, dirs["tables"] / "data_basic_info")
 
-    # 问题 1 和问题 2：单源故障检测与波形恢复。
+    # 这里做问题 1、2，先找单源频率，再把波形恢复出来。
     single = datasets["single"]
     t, x, fs = single["t"], single["x"], single["fs"]
     f_fft, a_fft = fft_spectrum(x, fs)
@@ -181,7 +181,7 @@ def main() -> None:
     single_params["envelope_peak_amplitude"] = float(single_env["peaks"]["peak_power"].iloc[0]) if len(single_env["peaks"]) else np.nan
     save_table(single_params, dirs["tables"] / "single_parameter_estimates")
 
-    # 问题 3：多源故障源数选择与联合拟合。
+    # 这里做问题 3，看看多源大概有几个，再一起拟合。
     multi = datasets["multi"]
     tm, xm, fsm = multi["t"], multi["x"], multi["fs"]
     fm_w, pm_w = welch_psd(xm, fsm, cfg["signal"]["welch_nperseg"], cfg["signal"]["welch_overlap"], cfg["signal"]["welch_nfft"])
@@ -219,7 +219,7 @@ def main() -> None:
     envelope_compare = pd.concat([single_env_compare, multi_env_compare], ignore_index=True)
     save_table(envelope_compare, dirs["tables"] / "envelope_model_frequency_comparison")
 
-    # 近邻频率分辨率实验。
+    # 这里顺便测一下两个很近的频率还能不能分开。
     resolution = run_resolution_experiment(fs, fit["residual"], cfg)
     save_table(resolution, dirs["tables"] / "frequency_resolution_experiment")
     setup_style()
@@ -236,7 +236,7 @@ def main() -> None:
     save_table(pd.DataFrame(limits), dirs["tables"] / "frequency_resolution_limits")
     resolution_limit = run_resolution_limit_experiment(dirs["root"], fs=fs, duration=float(t[-1] - t[0]), seed=int(cfg["seed"]))
 
-    # 问题 4：传感器布局仿真与评分。
+    # 这里做问题 4，给不同传感器摆法打个分。
     layouts, sensor_compare, sensors, faults = optimize_sensors(cfg)
     save_table(layouts, dirs["tables"] / "sensor_layout_all_combinations")
     save_table(sensor_compare, dirs["tables"] / "sensor_layout_comparison")
@@ -259,7 +259,7 @@ def main() -> None:
     plt.xlabel("SNR (dB)"); plt.ylabel("Detection probability"); plt.legend(); plt.title("sensor layout detection probability")
     savefig(dirs["figures"] / "sensor_pd_snr")
 
-    # 神经残差扩展记录：默认不伪造无真值 RMSE。
+    # 神经网络这块先只留记录，没有真值就不硬编 RMSE。
     ablation = pd.DataFrame([
         {"model": "parameter model", "physical_baseline": 1, "residual_learning": 0, "multiscale": 0, "freq_loss": 0, "physics_loss": 0, "RMSE": np.nan, "frequency_error": abs(glrt["f_hat"] - welch_hat), "SNR_gain": quality["snr_est_db"]},
         {"model": "parameter+residual CNN", "physical_baseline": 1, "residual_learning": 1, "multiscale": 1, "freq_loss": 1, "physics_loss": 1, "RMSE": np.nan, "frequency_error": np.nan, "SNR_gain": np.nan},

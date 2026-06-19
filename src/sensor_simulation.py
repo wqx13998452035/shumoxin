@@ -11,19 +11,19 @@ from .sensor_optimization import default_geometry, gain_matrix, noise_covariance
 
 
 def _layout_strength(layout: str, scores: pd.DataFrame) -> float:
-    """读取组合的稳健检测强度，用于 Monte Carlo 生成检测统计量。"""
+    """取出这个传感器组合的强度，后面模拟时会用到。"""
     row = scores[scores["layout"] == layout].iloc[0]
     return float(max(row["min_eigenvalue"], 1e-9))
 
 
 def _canonical_layout(names: list[str] | tuple[str, ...], sensors: pd.DataFrame) -> str:
-    """按候选测点表顺序统一布局名称。"""
+    """把传感器名字按表里的顺序排好，免得同一个组合写法不一样。"""
     order = {name: idx for idx, name in enumerate(sensors["name"].tolist())}
     return ",".join(sorted(names, key=lambda name: order[name]))
 
 
 def _select_experiment_layouts(scores: pd.DataFrame, seed: int) -> dict[str, str]:
-    """选择单、双、三传感器最优方案、随机三传感器和当前推荐方案。"""
+    """挑几个要比较的方案：单个、两个、三个、随机三个和推荐组合。"""
     sensors, _ = default_geometry()
     rng = np.random.default_rng(seed)
     random_three = _canonical_layout(rng.choice(sensors["name"].to_numpy(), 3, replace=False).tolist(), sensors)
@@ -42,7 +42,7 @@ def run_sensor_snr_experiment(
     repeat: int = 100,
     seed: int = 2026,
 ) -> dict[str, Any]:
-    """对代表性传感器方案进行 SNR 分段 Monte Carlo 检测实验。"""
+    """对几个代表性传感器方案做不同 SNR 下的随机模拟。"""
     out_root = Path(out_root)
     tables = out_root / "tables"
     tables.mkdir(parents=True, exist_ok=True)
