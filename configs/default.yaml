@@ -31,7 +31,7 @@ resolution:
   segment_seconds: 60
 envelope:
   method: "welch"
-  bandpass:
+  bandpass: [0.5, 20.0]
   max_peaks: 5
   nperseg: 8192
   overlap: 0.5

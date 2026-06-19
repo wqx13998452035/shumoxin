@@ -31,7 +31,7 @@ def esprit_frequencies(x: np.ndarray, fs: float, order: int, embed_dim: int) -> 
     if m <= order + 2:
         return []
     cols = n - m + 1
-    # Use a limited Hankel view for speed; long records do not need every column for initialization.
+    # 为提高速度只取有限列构造 Hankel 视图；长序列不需要使用每一列初始化。
     step = max(1, cols // 2000)
     hankel = np.column_stack([y[i : i + m] for i in range(0, cols, step)])
     u, s, _ = np.linalg.svd(hankel, full_matrices=False)

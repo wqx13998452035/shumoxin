@@ -1,1 +1,1 @@
-"""Mechanical fault detection modeling project."""
+"""机械故障检测建模项目。"""

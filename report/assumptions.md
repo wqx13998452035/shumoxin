@@ -1,4 +1,4 @@
-# Assumptions
+# 模型假设
 
 1. The Excel time column is in seconds and the signal column is vibration
    acceleration in a consistent unit.

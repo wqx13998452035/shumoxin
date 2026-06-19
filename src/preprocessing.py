@@ -10,7 +10,7 @@ def preprocess_signal(t: np.ndarray, x: np.ndarray) -> dict[str, np.ndarray]:
     med = np.median(detrended)
     mad = np.median(np.abs(detrended - med)) + 1e-30
     z = (detrended - med) / (1.4826 * mad)
-    # Only winsorize extreme numerical spikes; the default signal for modeling remains detrended.
+    # 只对极端数值尖峰做缩尾处理；默认建模信号仍使用去趋势结果。
     robust = detrended.copy()
     mask = np.abs(z) > 10
     if np.any(mask):

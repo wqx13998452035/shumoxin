@@ -16,8 +16,18 @@ from src.frequency_resolution import run_resolution_experiment
 from src.kalman_smoother import harmonic_kalman_rts
 from src.multi_source import bic_select, candidate_peaks, esprit_frequencies
 from src.neural_residual import torch_available, write_neural_placeholder
+from src.paper_outputs import (
+    build_sensor_layout_scores,
+    plot_multi_source_welch_and_stft,
+    plot_sensor_layout_score_bar,
+    plot_single_source_reconstruction_comparison,
+    ranked_multi_components,
+    save_paper_summary,
+)
 from src.preprocessing import preprocess_signal
+from src.resolution_limit import run_resolution_limit_experiment
 from src.sensor_optimization import optimize_sensors
+from src.sensor_pipeline import run_sensor_layout_optimization
 from src.single_source import bootstrap_params, fit_given_freqs, fit_quality, glrt_single
 from src.spectral_analysis import autocorr_frequency, dominant_frequency, fft_spectrum, sampling_rate, welch_psd
 from src.utils import ensure_dirs, load_config, save_json, set_seed, setup_logging
@@ -134,7 +144,7 @@ def main() -> None:
     audit_df = pd.DataFrame(audits)
     save_table(audit_df, dirs["tables"] / "data_basic_info")
 
-    # Problem 1 and 2: single-source detection and reconstruction.
+    # 问题 1 和问题 2：单源故障检测与波形恢复。
     single = datasets["single"]
     t, x, fs = single["t"], single["x"], single["fs"]
     f_fft, a_fft = fft_spectrum(x, fs)
@@ -162,14 +172,16 @@ def main() -> None:
     env_cfg = envelope_config(cfg)
     single_env = run_envelope_analysis(t, x, fs, **env_cfg)
     plot_envelope_results(single_env, dirs["figures"], "Single-source Hilbert envelope")
+    plot_single_source_reconstruction_comparison(t, x, fit, single_env, dirs["figures"])
     single_env_peaks = single_env["peaks"].copy()
     single_env_peaks["dataset"] = "single"
     save_table(single_env_peaks, dirs["tables"] / "single_envelope_peaks")
     single_env_compare = compare_frequencies(single_env["peaks"], [glrt["f_hat"]], "single")
-    single_params["envelope_frequency"] = single_env["dominant_frequency_hz"]
+    single_params["envelope_peak_frequency"] = single_env["dominant_frequency_hz"]
+    single_params["envelope_peak_amplitude"] = float(single_env["peaks"]["peak_power"].iloc[0]) if len(single_env["peaks"]) else np.nan
     save_table(single_params, dirs["tables"] / "single_parameter_estimates")
 
-    # Problem 3: multi-source model selection and joint fitting.
+    # 问题 3：多源故障源数选择与联合拟合。
     multi = datasets["multi"]
     tm, xm, fsm = multi["t"], multi["x"], multi["fs"]
     fm_w, pm_w = welch_psd(xm, fsm, cfg["signal"]["welch_nperseg"], cfg["signal"]["welch_overlap"], cfg["signal"]["welch_nfft"])
@@ -195,6 +207,9 @@ def main() -> None:
     multi_params = pd.DataFrame(comps)
     multi_params["expression"] = expression_from_components(comps)
     save_table(multi_params, dirs["tables"] / "multi_parameter_estimates")
+    multi_ranked = ranked_multi_components(comps)
+    save_table(multi_ranked, dirs["tables"] / "multi_source_ranked_components")
+    plot_multi_source_welch_and_stft(tm, xm, fsm, final_freqs, cfg, dirs["figures"])
 
     multi_env = run_envelope_analysis(tm, xm, fsm, **env_cfg)
     multi_env_peaks = multi_env["peaks"].copy()
@@ -204,7 +219,7 @@ def main() -> None:
     envelope_compare = pd.concat([single_env_compare, multi_env_compare], ignore_index=True)
     save_table(envelope_compare, dirs["tables"] / "envelope_model_frequency_comparison")
 
-    # Frequency resolution experiment.
+    # 近邻频率分辨率实验。
     resolution = run_resolution_experiment(fs, fit["residual"], cfg)
     save_table(resolution, dirs["tables"] / "frequency_resolution_experiment")
     setup_style()
@@ -219,11 +234,17 @@ def main() -> None:
         hit = ok[ok["success_rate"] >= 0.95]
         limits.append({"noise_type": noise, "method": method, "SNR_dB": snr, "resolution_limit_hz": float(hit["delta_f"].iloc[0]) if len(hit) else np.nan})
     save_table(pd.DataFrame(limits), dirs["tables"] / "frequency_resolution_limits")
+    resolution_limit = run_resolution_limit_experiment(dirs["root"], fs=fs, duration=float(t[-1] - t[0]), seed=int(cfg["seed"]))
 
-    # Sensor layout simulation.
+    # 问题 4：传感器布局仿真与评分。
     layouts, sensor_compare, sensors, faults = optimize_sensors(cfg)
     save_table(layouts, dirs["tables"] / "sensor_layout_all_combinations")
     save_table(sensor_compare, dirs["tables"] / "sensor_layout_comparison")
+    sensor_scores, single_sensor_scores, combo_sensor_scores = build_sensor_layout_scores(cfg)
+    save_table(sensor_scores, dirs["tables"] / "sensor_layout_scores")
+    save_table(single_sensor_scores, dirs["tables"] / "single_sensor_scores")
+    plot_sensor_layout_score_bar(combo_sensor_scores, dirs["figures"])
+    sensor_layout_optimization = run_sensor_layout_optimization(dirs["root"], seed=int(cfg["seed"]))
     setup_style()
     plt.figure(figsize=(6.2, 4.8))
     plt.scatter(sensors["x"], sensors["y"], s=70, label="candidate sensors")
@@ -238,7 +259,7 @@ def main() -> None:
     plt.xlabel("SNR (dB)"); plt.ylabel("Detection probability"); plt.legend(); plt.title("sensor layout detection probability")
     savefig(dirs["figures"] / "sensor_pd_snr")
 
-    # Neural residual extension bookkeeping.
+    # 神经残差扩展记录：默认不伪造无真值 RMSE。
     ablation = pd.DataFrame([
         {"model": "parameter model", "physical_baseline": 1, "residual_learning": 0, "multiscale": 0, "freq_loss": 0, "physics_loss": 0, "RMSE": np.nan, "frequency_error": abs(glrt["f_hat"] - welch_hat), "SNR_gain": quality["snr_est_db"]},
         {"model": "parameter+residual CNN", "physical_baseline": 1, "residual_learning": 1, "multiscale": 1, "freq_loss": 1, "physics_loss": 1, "RMSE": np.nan, "frequency_error": np.nan, "SNR_gain": np.nan},
@@ -256,7 +277,15 @@ def main() -> None:
     save_table(pd.DataFrame([{"experiment": "default quick run", "status": "completed", "seed": cfg["seed"]}]), dirs["tables"] / "robustness_experiment")
 
     summary = {
-        "single": {"frequency_hz": glrt["f_hat"], "envelope_frequency": single_env["dominant_frequency_hz"], **single_comp, **quality, "p_value": glrt["p_value"], "expression": expression_from_components([single_comp])},
+        "single": {
+            "frequency_hz": glrt["f_hat"],
+            "envelope_peak_frequency": single_env["dominant_frequency_hz"],
+            "envelope_peak_note": "包络谱峰值作为可能的调制/冲击成分，不直接等同于故障主频。",
+            **single_comp,
+            **quality,
+            "p_value": glrt["p_value"],
+            "expression": expression_from_components([single_comp]),
+        },
         "multi": {"K": int(best["K"]), "expression": expression_from_components(comps), "components": comps},
         "envelope_analysis": {
             "method": env_cfg["method"],
@@ -275,13 +304,14 @@ def main() -> None:
         "data_audit": audits,
     }
     save_json(summary, dirs["results"] / "final_results.json")
+    save_paper_summary(summary, single_params, multi_ranked, resolution_limit, combo_sensor_scores, dirs, sensor_layout_optimization)
     write_reports(summary, cfg, dirs, inventory, audit_df, single_methods, single_params, bic_df, multi_params, sensor_compare)
     print("All main experiments completed. Results written to", dirs["root"])
 
 
 def write_reports(summary: dict, cfg: dict, dirs: dict[str, Path], inventory: pd.DataFrame, audit_df: pd.DataFrame, single_methods: pd.DataFrame, single_params: pd.DataFrame, bic_df: pd.DataFrame, multi_params: pd.DataFrame, sensor_compare: pd.DataFrame) -> None:
     report = dirs["report"]
-    (report / "model_description.md").write_text(f"""# Model Description
+    (report / "model_description.md").write_text(f"""# 模型说明
 
 The project models vibration observations as
 
@@ -302,9 +332,9 @@ the default quick configuration unless PyTorch is installed and
 """, encoding="utf-8")
     sp = summary["single"]
     mp = summary["multi"]
-    (report / "results_summary.md").write_text(f"""# Results Summary
+    (report / "results_summary.md").write_text(f"""# 结果汇总
 
-## Data
+## 数据基本信息
 
 Excel sheets: {', '.join(inventory['sheet'].astype(str))}.
 
@@ -313,11 +343,11 @@ is {audit_df['fs'].iloc[0]:.8g} Hz, and Nyquist frequency is
 {audit_df['nyquist'].iloc[0]:.8g} Hz. No missing values were found in the loaded
 signal columns.
 
-## Single-Source Fault
+## 单源故障
 
 Final frequency: `{sp['frequency_hz']:.10g}` Hz.
 
-Hilbert envelope dominant frequency: `{sp['envelope_frequency']:.10g}` Hz.
+Hilbert envelope modulation/impact peak: `{sp['envelope_peak_frequency']:.10g}` Hz.
 
 Amplitude: `{sp['A']:.10g}`.
 
@@ -331,7 +361,7 @@ GLRT/F-test p-value: `{sp['p_value']:.3e}`. Actual data have no provided clean
 ground truth, so reported fit metrics are residual variance, explained variance,
 R2 and SNR estimate, not true RMSE against an unavailable clean signal.
 
-## Multi-Source Fault
+## 多源故障
 
 BIC-selected source count: `{mp['K']}`.
 
@@ -342,14 +372,14 @@ Recovered expression:
 See `outputs/tables/multi_parameter_estimates.csv` for each component's
 frequency, amplitude, phase and energy contribution.
 
-## Frequency Resolution
+## 频率分辨率
 
 The default run uses a quick Monte Carlo setting for reproducibility and speed.
 Increase `resolution.fast_repeats` or use `formal_repeats` for a paper-grade
 run. Limits are saved in
 `outputs/tables/frequency_resolution_limits.csv`.
 
-## Sensor Optimization
+## 传感器布局优化
 
 Best simulated layout:
 
@@ -366,9 +396,9 @@ correlated noise; it is not a claim about real equipment coordinates.
     multi_diff = min((abs(multi_env["dominant_frequency_hz"] - f) for f in multi_freqs), default=float("nan"))
     single_consistency = "consistent" if single_diff <= max(0.02, 0.02 * abs(sp["frequency_hz"])) else "not fully consistent"
     multi_consistency = "consistent" if np.isfinite(multi_diff) and multi_diff <= max(0.02, 0.02 * max(multi_freqs, default=1.0)) else "not fully consistent"
-    (report / "envelope_analysis.md").write_text(f"""# Hilbert Envelope Spectrum Analysis
+    (report / "envelope_analysis.md").write_text(f"""# Hilbert 包络谱分析
 
-## Engineering Motivation
+## 工程动机
 
 Mechanical faults such as bearing defects, gear tooth damage and rubbing often
 produce repeated impacts. The impact train may excite a higher structural
@@ -377,7 +407,7 @@ resonance frequencies rather than the actual fault repetition frequency.
 Hilbert envelope analysis demodulates the vibration signal and makes this
 low-frequency repetition pattern easier to inspect.
 
-## Principle
+## 基本原理
 
 The signal is first demeaned and detrended. If a bandpass range is configured,
 a zero-phase Butterworth bandpass filter is applied before demodulation. The
@@ -389,7 +419,7 @@ used as the envelope:
 The envelope spectrum is estimated with `{env['method']}` and dominant envelope
 peaks are ranked by peak power and relative energy.
 
-## Single-Source Result
+## 单源结果
 
 GLRT final frequency: `{sp['frequency_hz']:.10g}` Hz.
 
@@ -403,7 +433,7 @@ raw-spectrum model and the demodulated impact-envelope model. If not fully
 consistent, the signal may contain impact modulation, sidebands or nonstationary
 components that are not well represented by a single stable sinusoid.
 
-## Multi-Source Result
+## 多源结果
 
 BIC-selected source count: `{mp['K']}`.
 
@@ -424,7 +454,7 @@ Detailed peak tables are saved to
 Figures are saved as `outputs/figures/envelope_time.png` and
 `outputs/figures/envelope_spectrum.png`.
 """, encoding="utf-8")
-    (report / "assumptions.md").write_text("""# Assumptions
+    (report / "assumptions.md").write_text("""# 模型假设
 
 1. The Excel time column is in seconds and the signal column is vibration
    acceleration in a consistent unit.
@@ -441,7 +471,7 @@ Figures are saved as `outputs/figures/envelope_time.png` and
 7. Hilbert envelope analysis is used as a demodulation-based diagnostic
    cross-check, especially for impact or amplitude-modulated faults.
 """, encoding="utf-8")
-    (report / "paper_outline.md").write_text("""# Paper Outline
+    (report / "paper_outline.md").write_text("""# 论文提纲
 
 1. 摘要
 2. 问题重述

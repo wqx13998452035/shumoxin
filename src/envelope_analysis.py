@@ -8,42 +8,41 @@ from scipy import signal
 
 
 def _preprocess_for_envelope(x: np.ndarray) -> np.ndarray:
-    """Remove offset and linear trend before Hilbert envelope extraction."""
+    """在 Hilbert 包络提取前去除均值和线性趋势。"""
     y = np.asarray(x, dtype=float)
     y = y - np.mean(y)
     return signal.detrend(y, type="linear")
 
 
 def _bandpass_filter(x: np.ndarray, fs: float, bandpass: tuple[float, float]) -> np.ndarray:
-    """Apply a zero-phase Butterworth bandpass filter with Nyquist checks."""
+    """使用零相位 Butterworth 带通滤波，并检查奈奎斯特频率约束。"""
     low, high = map(float, bandpass)
     nyquist = fs / 2.0
     if low <= 0:
-        raise ValueError("Bandpass low cutoff must be positive.")
+        raise ValueError("带通滤波低截止频率必须为正数。")
     if high <= low:
-        raise ValueError("Bandpass high cutoff must be greater than low cutoff.")
+        raise ValueError("带通滤波高截止频率必须大于低截止频率。")
     if high >= nyquist:
-        raise ValueError(f"Bandpass high cutoff must be below Nyquist frequency ({nyquist:g} Hz).")
+        raise ValueError(f"带通滤波高截止频率必须低于奈奎斯特频率 ({nyquist:g} Hz)。")
     b, a = signal.butter(4, [low / nyquist, high / nyquist], btype="bandpass")
     return signal.filtfilt(b, a, x)
 
 
 def compute_envelope(x: np.ndarray, fs: float, bandpass: tuple[float, float] | None = None) -> dict[str, np.ndarray]:
-    """Compute the Hilbert envelope of a vibration signal.
+    """计算振动信号的 Hilbert 包络。
 
-    Parameters
+    参数
     ----------
     x:
-        Input vibration signal.
+        输入振动信号。
     fs:
-        Sampling frequency in Hz.
+        采样频率，单位 Hz。
     bandpass:
-        Optional ``(low, high)`` Butterworth bandpass range in Hz. Bandpass
-        filtering is useful when bearing or gear impacts modulate a higher
-        resonance band.
+        可选的 ``(low, high)`` Butterworth 带通频段，单位 Hz。当轴承或齿轮
+        冲击调制较高共振频带时，带通滤波有助于包络解调。
     """
     if fs <= 0:
-        raise ValueError("Sampling frequency fs must be positive.")
+        raise ValueError("采样频率 fs 必须为正数。")
     preprocessed = _preprocess_for_envelope(x)
     filtered = _bandpass_filter(preprocessed, fs, bandpass) if bandpass is not None else preprocessed
     analytic_signal = signal.hilbert(filtered)
@@ -65,7 +64,7 @@ def envelope_spectrum(
     overlap: float = 0.5,
     nfft: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Estimate the spectrum of an envelope signal with FFT or Welch PSD."""
+    """使用 FFT 或 Welch PSD 估计包络信号频谱。"""
     y = np.asarray(x, dtype=float) - np.mean(x)
     if method == "fft":
         win = signal.windows.hann(len(y), sym=False)
@@ -75,7 +74,7 @@ def envelope_spectrum(
         power = np.square(np.abs(spec)) / (np.sum(win) ** 2 + 1e-30)
         return freqs, power
     if method != "welch":
-        raise ValueError("Envelope spectrum method must be 'welch' or 'fft'.")
+        raise ValueError("包络谱方法必须为 'welch' 或 'fft'。")
     nperseg = min(int(nperseg or 4096), len(y))
     noverlap = int(nperseg * overlap)
     nfft = max(int(nfft or nperseg), nperseg)
@@ -93,11 +92,10 @@ def envelope_spectrum(
 
 
 def detect_envelope_peaks(freqs: np.ndarray, power: np.ndarray, max_peaks: int = 5) -> pd.DataFrame:
-    """Detect dominant peaks in an envelope spectrum.
+    """检测包络谱中的主要峰值。
 
-    Returns a table containing frequency, peak strength and relative energy
-    share. The DC bin is ignored because envelope demodulation often leaves a
-    large non-diagnostic low-frequency offset.
+    返回包含频率、峰值强度和相对能量占比的表格。直流分量会被忽略，因为
+    包络解调后常出现较大的非诊断性低频偏置。
     """
     freqs = np.asarray(freqs, dtype=float)
     power = np.asarray(power, dtype=float)
@@ -140,7 +138,7 @@ def run_envelope_analysis(
     overlap: float = 0.5,
     nfft: int | None = None,
 ) -> dict[str, Any]:
-    """Run complete Hilbert envelope analysis for a vibration record."""
+    """对一条振动记录运行完整 Hilbert 包络谱分析。"""
     env = compute_envelope(x, fs, bandpass=bandpass)
     freqs, power = envelope_spectrum(
         env["envelope"],

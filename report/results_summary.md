@@ -1,6 +1,6 @@
-# Results Summary
+# 结果汇总
 
-## Data
+## 数据基本信息
 
 Excel sheets: 单源故障, 多故障源.
 
@@ -9,11 +9,11 @@ is 100 Hz, and Nyquist frequency is
 50 Hz. No missing values were found in the loaded
 signal columns.
 
-## Single-Source Fault
+## 单源故障
 
 Final frequency: `2.000001612` Hz.
 
-Hilbert envelope dominant frequency: `1.173400879` Hz.
+Hilbert envelope modulation/impact peak: `2.224731445` Hz.
 
 Amplitude: `0.03519031727`.
 
@@ -27,7 +27,7 @@ GLRT/F-test p-value: `0.000e+00`. Actual data have no provided clean
 ground truth, so reported fit metrics are residual variance, explained variance,
 R2 and SNR estimate, not true RMSE against an unavailable clean signal.
 
-## Multi-Source Fault
+## 多源故障
 
 BIC-selected source count: `4`.
 
@@ -38,14 +38,14 @@ Recovered expression:
 See `outputs/tables/multi_parameter_estimates.csv` for each component's
 frequency, amplitude, phase and energy contribution.
 
-## Frequency Resolution
+## 频率分辨率
 
 The default run uses a quick Monte Carlo setting for reproducibility and speed.
 Increase `resolution.fast_repeats` or use `formal_repeats` for a paper-grade
 run. Limits are saved in
 `outputs/tables/frequency_resolution_limits.csv`.
 
-## Sensor Optimization
+## 传感器布局优化
 
 Best simulated layout:
 
